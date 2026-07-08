@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 安防摄像头 · 海外 SOM 测算</title>
+<style>
+:root{
+  --bg:#000000; --text:#f5f5f7; --white:#ffffff;
+  --muted:rgba(255,255,255,.56);
+  --line:rgba(255,255,255,.10);
+  --surface:#161618;
+  --shadow:0 8px 40px rgba(0,0,0,.55);
+  --accent:#2997ff; /* Apple bright blue — 全局默认，市场页会被各自强调色覆盖 */
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; overflow-x:hidden;
+}
+.num{font-variant-numeric:tabular-nums; letter-spacing:-.01em; font-feature-settings:"tnum"}
+.wrap{max-width:1080px; margin:0 auto; width:100%}
+
+/* ---------- NAV ---------- */
+.nav{position:fixed; right:28px; top:50%; transform:translateY(-50%); z-index:50; display:flex; flex-direction:column; gap:16px}
+.nav button{width:7px; height:7px; border-radius:50%; border:1px solid rgba(255,255,255,.3); background:transparent; cursor:pointer; padding:0; transition:.35s; position:relative}
+.nav button:hover{transform:scale(1.5)}
+.nav button.active{background:var(--accent); border-color:var(--accent); box-shadow:0 0 14px var(--accent)}
+.nav button span{position:absolute; right:20px; top:50%; transform:translateY(-50%); white-space:nowrap; font-size:11px; color:var(--muted); opacity:0; pointer-events:none; transition:.35s; letter-spacing:.02em}
+.nav button:hover span{opacity:1}
+@media(max-width:760px){.nav{display:none}}
+
+/* ---------- PAGES ---------- */
+.page{min-height:100dvh; display:flex; flex-direction:column; justify-content:center; padding:13vh 8vw 11vh; position:relative; overflow:hidden}
+.kicker{font-size:12px; letter-spacing:.32em; text-transform:uppercase; color:var(--accent); font-weight:500; margin-bottom:20px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+.reveal{opacity:0; animation:fadeUp .9s cubic-bezier(.16,1,.3,1) both}
+.d1{animation-delay:.06s}.d2{animation-delay:.12s}.d3{animation-delay:.18s}.d4{animation-delay:.24s}.d5{animation-delay:.30s}
+
+/* ---------- COVER ---------- */
+#cover{background:var(--bg)}
+.cover-glow{position:absolute; width:540px; height:540px; border-radius:50%; filter:blur(100px); background:radial-gradient(circle, rgba(41,151,255,.22), transparent 70%); top:-140px; right:-100px; pointer-events:none}
+#cover h1{font-size:clamp(40px,7.4vw,86px); line-height:1.07; font-weight:600; letter-spacing:-.022em; max-width:15ch; color:var(--white)}
+#cover .sub{margin-top:28px; font-size:clamp(15px,2vw,20px); color:var(--muted); max-width:56ch; font-weight:300; line-height:1.5; letter-spacing:-.01em}
+#cover .meta{margin-top:52px; display:flex; gap:48px; flex-wrap:wrap}
+#cover .meta div{font-size:13px; color:var(--muted); letter-spacing:.01em}
+#cover .meta b{display:block; font-size:26px; color:var(--white); font-weight:400; margin-top:8px; letter-spacing:-.01em}
+.scrollhint{position:absolute; bottom:36px; left:8vw; font-size:12px; color:var(--muted); letter-spacing:.2em; display:flex; align-items:center; gap:10px}
+.scrollhint::before{content:""; width:34px; height:1px; background:var(--muted); display:inline-block; animation:line 2.4s ease-in-out infinite}
+@keyframes line{0%,100%{opacity:.3;transform:scaleX(.5)}50%{opacity:1;transform:scaleX(1)}}
+
+/* ---------- TOTAL ---------- */
+#total{background:var(--bg)}
+#total .big{font-size:clamp(56px,12vw,140px); font-weight:600; letter-spacing:-.03em; line-height:1; color:var(--white)}
+.stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:18px; margin-top:52px}
+.stat{background:var(--surface); border-radius:14px; padding:24px 22px; box-shadow:var(--shadow)}
+.stat .k{font-size:12px; color:var(--muted); letter-spacing:.02em; font-weight:400}
+.stat .v{font-size:clamp(22px,3vw,32px); font-weight:500; margin-top:12px; color:var(--white); letter-spacing:-.01em}
+.stat .v.small{font-size:clamp(18px,2.4vw,24px)}
+.slider-row{margin-top:54px; display:flex; align-items:center; gap:20px; flex-wrap:wrap}
+.slider-row label{font-size:13px; color:var(--muted)}
+input[type=range]{-webkit-appearance:none; appearance:none; height:3px; background:rgba(255,255,255,.18); border-radius:3px; width:260px; outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); cursor:pointer; box-shadow:0 0 0 5px rgba(41,151,255,.18)}
+input[type=range]::-moz-range-thumb{width:18px; height:18px; border:none; border-radius:50%; background:var(--accent); cursor:pointer}
+.method{margin-top:48px; font-size:13px; line-height:1.9; color:var(--muted); border-top:1px solid var(--line); padding-top:24px; max-width:80ch; font-weight:300; letter-spacing:-.005em}
+.method b{color:var(--white); font-weight:500}
+.method code{font-variant-numeric:tabular-nums; color:#9dc8ff; background:rgba(41,151,255,.10); padding:2px 7px; border-radius:6px; font-size:12px}
+.target-input{width:76px; background:transparent; border:none; border-bottom:1px solid var(--line); color:#fff; font:inherit; font-size:32px; font-weight:600; text-align:center; letter-spacing:-.02em; padding:2px 0; outline:none; transition:border-color .2s}
+.target-input:focus{border-color:#2997ff}
+.target-input::-webkit-outer-spin-button,.target-input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.target-input[type=number]{-moz-appearance:textfield}
+
+/* ---------- ASSUMPTIONS (定价入口) ---------- */
+#assume{background:var(--bg)}
+#assume h2{font-size:clamp(30px,4.6vw,52px); font-weight:600; letter-spacing:-.022em; color:var(--white); max-width:20ch; line-height:1.1}
+.price-grid{display:flex; gap:18px; margin-top:42px; flex-wrap:wrap}
+.price-card{background:var(--surface); border-radius:16px; padding:26px 24px; box-shadow:var(--shadow); flex:1; min-width:200px}
+.price-card .k{font-size:12px; color:var(--muted); letter-spacing:.02em; font-weight:400}
+.price-card .row{display:flex; align-items:baseline; gap:7px; margin-top:16px}
+.price-card .cur{font-size:30px; color:var(--accent); font-weight:600; letter-spacing:-.02em}
+.price-input{width:96px; background:transparent; border:none; border-bottom:1px solid var(--line); color:#fff; font:inherit; font-size:30px; font-weight:600; letter-spacing:-.02em; outline:none; transition:border-color .2s; font-variant-numeric:tabular-nums}
+.price-input:focus{border-color:var(--accent)}
+.price-input::-webkit-outer-spin-button,.price-input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.price-input[type=number]{-moz-appearance:textfield}
+.assume-out{margin-top:40px; display:flex; flex-direction:column; gap:14px; border-top:1px solid var(--line); padding-top:26px; max-width:72ch}
+.assume-out .ao-line{font-size:15px; color:var(--muted); font-weight:300; letter-spacing:-.005em; line-height:1.6}
+.assume-out .ao-line b{color:var(--white); font-weight:600; font-size:22px; letter-spacing:-.01em; margin-left:6px}
+
+/* ---------- MARKET (各自强调色) ---------- */
+.market{background:var(--bg)}
+.market::before{content:""; position:absolute; width:600px; height:600px; border-radius:50%; filter:blur(120px); background:radial-gradient(circle, var(--accent), transparent 70%); opacity:.14; top:-180px; right:-140px; pointer-events:none}
+.m-head{display:flex; align-items:baseline; gap:16px; flex-wrap:wrap}
+.m-head .idx{font-size:13px; color:var(--accent); letter-spacing:.22em; font-weight:500}
+.m-head h2{font-size:clamp(32px,5vw,56px); font-weight:600; letter-spacing:-.022em; color:var(--white)}
+.m-grid{display:grid; grid-template-columns:1.1fr .9fr; gap:54px; align-items:center; margin-top:36px}
+.m-som .lbl{font-size:13px; color:var(--muted); letter-spacing:.02em; font-weight:400}
+.m-som .val{font-size:clamp(48px,9.5vw,112px); font-weight:600; letter-spacing:-.03em; line-height:1; margin-top:10px; color:var(--accent)}
+.m-som .approx{font-size:14px; color:var(--muted); margin-top:14px; letter-spacing:-.005em}
+.m-som .sharebar{margin-top:28px; height:10px; border-radius:980px; background:rgba(255,255,255,.08); overflow:hidden; display:flex}
+.m-som .sharebar i{height:100%; display:block}
+.m-som .splitcap{display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:12px; letter-spacing:.01em}
+.m-stats{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+.ms{background:var(--surface); border-radius:14px; padding:18px 20px; box-shadow:var(--shadow)}
+.ms .k{font-size:11.5px; color:var(--muted); font-weight:400; letter-spacing:.01em}
+.ms .v{font-size:22px; font-weight:500; margin-top:8px; color:var(--white); letter-spacing:-.01em}
+.m-insight{margin-top:34px; font-size:14.5px; color:var(--muted); line-height:1.75; border-left:2px solid var(--accent); padding-left:18px; max-width:64ch; font-weight:300; letter-spacing:-.005em}
+.m-source{margin-top:24px; font-size:11.5px; line-height:1.7; color:rgba(255,255,255,.42); border-top:1px solid var(--line); padding-top:14px; max-width:66ch; font-weight:300; letter-spacing:-.005em}
+.m-source .lab{color:var(--accent); font-weight:500; letter-spacing:.06em; text-transform:uppercase; font-size:10px; display:block; margin-bottom:5px}
+.m-source b{color:rgba(255,255,255,.72); font-weight:500}
+
+/* ---------- LAST ---------- */
+#last{background:var(--bg)}
+#last h2{font-size:clamp(32px,5vw,58px); font-weight:600; letter-spacing:-.022em; max-width:18ch; line-height:1.1; color:var(--white)}
+#last p.lead{margin-top:26px; font-size:16.5px; color:var(--muted); max-width:64ch; line-height:1.8; font-weight:300; letter-spacing:-.005em}
+#last p.lead b{color:var(--white); font-weight:600}
+.segbar{display:flex; gap:4px; margin-top:44px; height:60px; max-width:780px}
+.segbar i{flex:1; border-radius:8px; background:rgba(255,255,255,.08); transition:.4s}
+.segbar i.on{background:var(--accent); box-shadow:0 0 20px rgba(41,151,255,.4)}
+.last-ctrl{margin-top:36px; display:flex; align-items:center; gap:18px; flex-wrap:wrap}
+.last-ctrl .out{font-size:30px; font-weight:500; color:var(--white); letter-spacing:-.01em}
+.last-ctrl .out small{font-size:15px; color:var(--muted); font-weight:400}
+.note{margin-top:44px; font-size:13px; color:var(--muted); line-height:1.85; max-width:72ch; border-top:1px solid var(--line); padding-top:22px; font-weight:300; letter-spacing:-.005em}
+
+/* ---------- HEALTHY LINE ---------- */
+#healthy{background:var(--bg)}
+#healthy .art-num{font-size:clamp(64px,15vw,184px); font-weight:600; line-height:1; letter-spacing:-.03em; color:var(--white); text-shadow:0 0 80px rgba(126,224,168,.22)}
+#healthy .art-sub{font-size:13px; letter-spacing:.34em; text-transform:uppercase; color:#7ee0a8; margin-top:18px; font-weight:500}
+#healthy .rule{margin-top:38px; font-size:15.5px; color:var(--muted); max-width:64ch; line-height:1.9; font-weight:300; letter-spacing:-.005em}
+#healthy .rule b{color:#7ee0a8; font-weight:500}
+.sources{margin-top:46px; border-top:1px solid var(--line); padding-top:26px}
+.sources .stitle{font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:#7ee0a8; font-weight:500; margin-bottom:18px}
+.sources ul{list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:14px 40px}
+.sources li{font-size:12px; line-height:1.7; color:rgba(255,255,255,.5); font-weight:300}
+.sources li b{color:rgba(255,255,255,.78); font-weight:500; display:block; margin-bottom:2px; font-size:12.5px}
+@media(max-width:820px){
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .m-grid{grid-template-columns:1fr; gap:34px}
+  .m-stats{grid-template-columns:1fr 1fr}
+  .sources ul{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important; transition:none!important}
+  .reveal{opacity:1; transform:none}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav"></nav>
+
+<!-- 0 COVER -->
+<section class="page" id="cover">
+  <div class="cover-glow"></div>
+  <div class="wrap">
+    <div class="kicker reveal in">SOM DOSSIER · 2026</div>
+    <h1 class="reveal d1 in">AI 安防摄像头<br>海外 SOM 测算</h1>
+    <p class="sub reveal d2 in">面向「无订阅 + 本地 NAS 存储」的 AI 安防摄像头。自下而上的市场可达性模型，覆盖北美、欧洲、亚太（不含中国）三大区域、家庭与小微商户两类客群，按 <span id="covQ1">8</span> 家同侧竞品均分的最保守底量，估算本品牌可获取营收。</p>
+    <div class="meta reveal d3 in">
+      <div>目标营收<b class="num" id="covTarget">$10.0M</b></div>
+      <div>竞品阵营<b class="num"><span id="covQ2">8</span> 家</b></div>
+      <div>测算市场<b class="num">6 个</b></div>
+      <div>本品牌底量<b class="num" id="coverSom">$28.4M</b></div>
+    </div>
+  </div>
+  <div class="scrollhint">SCROLL</div>
+</section>
+
+<!-- 1 TOTAL -->
+<section class="page" id="total">
+  <div class="wrap">
+    <div class="kicker reveal">总 SOM · 六市场合计</div>
+    <div class="big reveal d1 num" id="totalSom" data-count="28372600" data-fmt="money">$0</div>
+    <p class="reveal d1" style="color:var(--muted); margin-top:14px; font-size:15px">六市场合计 · 本品牌按 <span id="tQb">8</span> 家均分的可获取年营收（硬件口径）</p>
+    <div class="stat-grid">
+      <div class="stat reveal d2"><div class="k">目标营收（可改）</div><div class="v num" style="display:flex;align-items:center;justify-content:center;gap:5px"><span style="color:var(--muted);font-weight:400">$</span><input type="number" id="targetInput" class="target-input" value="10" min="1" max="200" step="0.5"><span style="color:var(--muted);font-weight:400">M</span></div></div>
+      <div class="stat reveal d2"><div class="k">覆盖倍数</div><div class="v num" id="totalCover" style="color:#7ee0a8">2.84×</div></div>
+      <div class="stat reveal d3"><div class="k">本品牌份额</div><div class="v num" id="totalShare">1/8 · 12.5%</div></div>
+      <div class="stat reveal d3"><div class="k">可争夺总池(<span id="tQc">8</span>家共享)</div><div class="v num small" id="totalPool">$227.0M</div></div>
+    </div>
+    <div class="slider-row reveal d4">
+      <label>竞品阵营家数 q（含本品牌）：</label>
+      <input type="range" id="qTop" min="3" max="15" value="8" step="1">
+      <span class="num" id="qTopVal" style="color:var(--accent); font-size:18px; font-weight:500">8</span>
+      <span style="color:var(--muted); font-size:13px">拖动查看本品牌底量随竞品数量的变化</span>
+    </div>
+    <div class="method reveal d5">
+      <b>计算口径</b><br>
+      SOM = (纯新装池 + 抢竞品池) × <code>1/q</code>，其中 <code>q=<span id="tq">8</span></code>（主要竞品阵营家数，含本品牌），本品牌取均分底量。<br>
+      · <b>可触达客群 m</b>：各区域按 家庭/小微基数 × 房主比例/需安防细分 × 宽带渗透 × 渠道覆盖 估算。<br>
+      · <b>纯新装池</b> = m × (1 − 已有渗透率 p) × 可服务比 s × 转化率 w × 客单价 deal。<br>
+      · <b>抢竞品池</b> = m × p × 年切换率 r × s × w × 客单价 deal。<br>
+      · <b>客单价 deal</b> = 摄像头数 c × 单价 cp + NAS 附加率 a × NAS 单价 np。<br>
+      · 全局参数：<code id="tC">c=4</code> · <code id="tCp">cp=$199</code> · <code id="tNp">np=$599</code> · <code>s=20%</code> · <code>w=5%</code> · 目标营收 <code id="tTarget">$10M</code>。<br>
+      <span style="color:rgba(255,255,255,.4)">注：1/8 为对齐 8 家均分的最保守假设（floor），若凭"无订阅 + 本地 NAS"差异化抢到更高份额，实际结果显著高于此。</span>
+    </div>
+  </div>
+</section>
+
+<!-- 1.5 ASSUMPTIONS (定价入口) -->
+<section class="page" id="assume">
+  <div class="wrap">
+    <div class="kicker reveal">定价模型 · 可调假设</div>
+    <h2 class="reveal d1">我们的定价与组合<br>决定了客单价</h2>
+    <p class="reveal d2" style="color:var(--muted); margin-top:22px; font-size:15.5px; max-width:60ch; line-height:1.7; font-weight:300; letter-spacing:-.005em">下方三项为本品牌核心商业假设，全部可改。它们直接决定<b style="color:var(--white); font-weight:500">每客户客单价</b>（deal = C × CP + a × NP），进而联动六市场 SOM、合计底量、健康盈利线与覆盖倍数——改完任意一项，整份报告实时重算。</p>
+    <div class="price-grid reveal d3">
+      <div class="price-card">
+        <div class="k">摄像头单价 CP</div>
+        <div class="row"><span class="cur">$</span><input type="number" id="cpInput" class="price-input" value="199" min="1" max="2000" step="1"><span style="color:var(--muted); font-size:14px">/台</span></div>
+      </div>
+      <div class="price-card">
+        <div class="k">AI NAS 单价 NP</div>
+        <div class="row"><span class="cur">$</span><input type="number" id="npInput" class="price-input" value="599" min="1" max="5000" step="1"><span style="color:var(--muted); font-size:14px">/台</span></div>
+      </div>
+      <div class="price-card">
+        <div class="k">每家庭摄像头数 C</div>
+        <div class="row"><input type="number" id="cInput" class="price-input" value="4" min="1" max="20" step="1"><span style="color:var(--muted); font-size:14px">个</span></div>
+      </div>
+    </div>
+    <div class="assume-out reveal d4">
+      <div class="ao-line">示例客单价（NAS 附加率 30%）：<b class="num" id="assumeDeal">$975.70</b></div>
+      <div class="ao-line">改完这组参数 → 六市场合计本品牌 SOM 底量：<b class="num" id="assumeSom">$28.37M</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2-7 MARKETS (generated) -->
+<div id="markets"></div>
+
+<!-- 8 LAST -->
+<section class="page" id="last">
+  <div class="wrap">
+    <div class="kicker reveal" style="color:#2997ff">为什么是 1/8</div>
+    <h2 class="reveal d1">我们只在最平均水平下，估算能拿到多少</h2>
+    <p class="lead reveal d2">本报告刻意采用最保守的"均分底量"假设：在 <span id="lQa">8</span> 家直接同侧竞争的品牌中，本品牌仅取 <b>1/<span id="lq">8</span></b> 的平均水平份额，不做任何超额抢占的乐观假设。换言之——即便不抢任何额外份额、仅以行业平均水准经营，模型仍给出约 <b class="num" id="lastSom" style="color:#2997ff">$28.4M</b> 的本品牌可达营收，约为 <span id="lTarget">$10M</span> 目标的 <b style="color:#7ee0a8"><span id="lCover">2.8</span> 倍</b>。差异化能力越强，真实结果越高于这条底量线。</p>
+    <div class="segbar reveal d3" id="segbar"></div>
+    <div class="last-ctrl reveal d3">
+      <label style="color:var(--muted); font-size:13px">竞品阵营家数 q：</label>
+      <input type="range" id="qLast" min="3" max="15" value="8" step="1">
+      <span class="num" id="qLastVal" style="color:#2997ff; font-size:18px; font-weight:500">8</span>
+      <span class="out">本品牌底量 <span id="lastOut">$28.4M</span></span>
+    </div>
+    <p class="note reveal d4">拖动滑块：当竞品减少（或你锁定更高份额）时，均分底量上升；竞品增多则下降。1/8 不是上限，而是"什么都不多做"时的安全下限——它让决策建立在最坏情形依然成立的基础上。真实世界中，订阅疲劳、GDPR 隐私诉求、以及海康/大华在欧美的采购限制，都为本品牌提供了抢占高于均分份额的结构性机会。</p>
+  </div>
+</section>
+
+<!-- 9 HEALTHY LINE -->
+<section class="page" id="healthy">
+  <div class="wrap">
+    <div class="kicker reveal" style="color:#7ee0a8">健康盈利线 · SOM ÷ 3</div>
+    <div class="art-num reveal d1 num" id="healthyTarget">$9.46M</div>
+    <div class="art-sub reveal d1">TARGET REVENUE · THE HEALTHY LINE</div>
+    <p class="rule reveal d2">按"本品牌 SOM 需达目标营收 <b>3 倍</b> 方为非常健康"的保守准则，将合计 SOM（<span id="healthySom" class="num">$28.4M</span>）反推除以 3，得到约 <b id="healthyFull" class="num">$9,457,533</b>。把目标营收定在这一水位，即为非常健康的盈利区间——而你先前设定的 <b id="hTarget">$10.0M</b> 已几乎贴着这条线，说明在 <span id="hQa">8</span> 家均分底量下，目标本身相当稳健。</p>
+    <p class="rule reveal d3" style="border-top:1px solid var(--line); padding-top:22px">拖动上一页的竞品滑块，本数字会随本品牌 SOM 同步变化：竞品越少（或你抢到更高份额），健康线随之抬升；反之下降。这条线永远是你做营收规划时的安全锚点。</p>
+    <div class="sources reveal d4">
+      <div class="stitle">数据来源与方法</div>
+      <ul>
+        <li><b>家庭 / 户数</b>US Census Bureau & IBISWorld (2025)；Statistics Canada；Eurostat (2024)；各国统计局（韩 2024 普查 2,300 万户等）</li>
+        <li><b>小微商户 / SME</b>US SBA Office of Advocacy (2025)；Statistics Canada；Eurostat (2022，欧洲 3,230 万企业，99% 为小微)</li>
+        <li><b>渗透率 / 切换率</b>行业研报（Grand View / GMI）区域拆分 + 电商份额估算</li>
+        <li><b>客单价</b>摄像头 $199 × 4、NAS $599，对标 Reolink / Eufy 公开定价</li>
+        <li><b>区域拆分口径</b>北美＝美+加；欧洲＝EU+英+其他；亚太＝不含中国（日/韩/澳/东盟/印度）</li>
+        <li><b>方法论</b>自下而上（bottom-up）漏斗 × <span id="sQa">8</span> 家均分底量（1/<span id="sq">8</span>）最保守口径</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ---------- DATA ---------- */
+var S=0.20, W=0.05;
+function getTarget(){var v=parseFloat(document.getElementById("targetInput").value); return (isNaN(v)||v<=0)?10000000:v*1000000;}
+var markets=[
+  {id:"na_r", region:"北美", seg:"住宅", accent:"#4F7CFF", m:9100000, a:0.30, p:0.52, r:0.20, insight:"北美住宅渗透率已超 52%，但订阅疲劳与隐私诉求强烈，无月费+本地 NAS 是清晰的切换理由；本品牌在均分口径下仍贡献最高量级的住宅 SOM。", src:"北美家庭约 <b>1.48 亿户</b>（US Census / IBISWorld 2025 + Statistics Canada），经 房主 65% → 宽带 85% → 安防意识 20% → 渠道覆盖 56% 漏斗估算得 <b>m≈910 万</b>。"},
+  {id:"na_s", region:"北美", seg:"小微", accent:"#2DD4BF", m:1500000, a:0.90, p:0.45, r:0.15, insight:"小微商户必须留存录像，NAS 附加率高达 90%；客单价最高，单位经济优，是性价比极高的切口。", src:"北美小微商户约 <b>3,420 万</b>（SBA Office of Advocacy 2025 + Statistics Canada），经 需安防细分 15% → 线上可触达 29% 漏斗估算得 <b>m≈150 万</b>。"},
+  {id:"eu_r", region:"欧洲", seg:"住宅", accent:"#A78BFA", m:9600000, a:0.38, p:0.22, r:0.18, insight:"GDPR 使「本地加密存储」卖点最强，已有渗透率仅 22%，绿色新装空间最大，是六市场中本品牌 SOM 最高的一块。", src:"欧洲家庭约 <b>2.35 亿户</b>（Eurostat 2024 + ONS），经 房主 62% → 宽带 85% → 安防意识 22% → 渠道覆盖 35% 漏斗估算得 <b>m≈960 万</b>。"},
+  {id:"eu_s", region:"欧洲", seg:"小微", accent:"#34D399", m:1100000, a:0.92, p:0.40, r:0.15, insight:"欧洲小微对合规与数据主权敏感，本地 NAS 几乎是刚需；虽基数小，但附加率 92% 拉高客单价。", src:"欧洲企业约 <b>3,950 万</b>（99% 为小微，Eurostat 2022），经 需安防细分 12% → 线上可触达 23% 漏斗估算得 <b>m≈110 万</b>。"},
+  {id:"ap_r", region:"亚太", seg:"住宅", accent:"#FBBF24", m:7000000, a:0.35, p:0.20, r:0.22, insight:"亚太不含中国整体基数大、渗透率仅 20%、年切换率最高(22%)，日韩澳新 NAS 文化成熟，绿色+切换双引擎强劲。", src:"亚太（不含中国）家庭约 <b>5.46 亿户</b>（日/韩/澳/东盟/印度统计局），经 需求密集 28% → 安防意识 20% → 渠道覆盖 23% 漏斗估算得 <b>m≈700 万</b>。"},
+  {id:"ap_s", region:"亚太", seg:"小微", accent:"#FB7185", m:1400000, a:0.85, p:0.35, r:0.18, insight:"东盟与印度价格敏感、断网可用需求强，本地存储天然适配；小微基数可观，附加率 85% 支撑客单价。", src:"亚太（不含中国）小微商户约 <b>1.35 亿</b>（各国中小企业统计），经 需安防细分 7% → 线上可触达 15% 漏斗估算得 <b>m≈140 万</b>。"}
+];
+var C=4, CP=199, NP=599;     /* 默认；实际值由假设页输入覆盖 */
+var TOTAL_POOL=0, TOTAL_SOM=0, currentQ=8;
+function computeMarkets(){
+  markets.forEach(function(k){
+    k.deal=C*CP + k.a*NP;
+    k.green=k.m*(1-k.p);
+    k.sw=k.m*k.p*k.r;
+    k.poolC=k.green+k.sw;
+    k.somPool=k.poolC*S*W*k.deal;
+    k.som=k.somPool/8;   /* /8 仅初始占位，recalcQ 会用真实 q 覆盖 */
+  });
+  TOTAL_POOL=markets.reduce(function(a,b){return a+b.somPool;},0);
+  TOTAL_SOM=TOTAL_POOL/8;
+}
+computeMarkets();
+
+/* ---------- BUILD MARKET SECTIONS ---------- */
+var pct=function(x){return (x*100).toFixed(1)+"%";};
+var money=function(v){return "$"+Math.round(v).toLocaleString("en-US");};
+var millions=function(v){return "$"+(v/1e6).toFixed(2)+"M";};
+var container=document.getElementById("markets");
+markets.forEach(function(k,i){
+  var gPct=k.green/k.poolC, sPct=k.sw/k.poolC;
+  var sec=document.createElement("section");
+  sec.className="page market";
+  sec.id=k.id;
+  sec.style.setProperty("--accent",k.accent);
+  sec.innerHTML=
+    '<div class="wrap">'+
+      '<div class="m-head reveal"><span class="idx">市场 '+String(i+1).padStart(2,"0")+' / 06</span><h2>'+k.region+' · '+k.seg+'</h2></div>'+
+      '<div class="m-grid">'+
+        '<div class="m-som reveal d1">'+
+          '<div class="lbl">本品牌 SOM（均分 1/8）</div>'+
+          '<div class="val num" data-count="'+k.som+'" data-fmt="millions">$0</div>'+
+          '<div class="approx">≈ '+money(k.som)+' / 年</div>'+
+          '<div class="sharebar"><i style="width:'+(gPct*100)+'%;background:'+k.accent+'"></i><i style="width:'+(sPct*100)+'%;background:rgba(255,255,255,.18)"></i></div>'+
+          '<div class="splitcap"><span>纯新装 '+pct(gPct)+'</span><span>抢竞品 '+pct(sPct)+'</span></div>'+
+        '</div>'+
+        '<div class="m-stats">'+
+          '<div class="ms reveal d2"><div class="k">可触达客群 m</div><div class="v num" data-count="'+k.m+'" data-fmt="money">$0</div></div>'+
+          '<div class="ms reveal d2"><div class="k">每客户客单价</div><div class="v num js-deal" data-count="'+k.deal+'" data-fmt="money">$0</div></div>'+
+          '<div class="ms reveal d3"><div class="k">纯新装池（人）</div><div class="v num" data-count="'+Math.round(k.green)+'" data-fmt="money">$0</div></div>'+
+          '<div class="ms reveal d3"><div class="k">抢竞品池（人）</div><div class="v num" data-count="'+Math.round(k.sw)+'" data-fmt="money">$0</div></div>'+
+          '<div class="ms reveal d4"><div class="k js-pool-lbl">可争夺总池(8家)</div><div class="v num" data-count="'+k.somPool+'" data-fmt="millions">$0</div></div>'+
+          '<div class="ms reveal d4"><div class="k">占组合比</div><div class="v num js-share" data-count="'+(k.som/TOTAL_SOM)+'" data-fmt="pct">0%</div></div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="m-insight reveal d5">'+k.insight+'</div>'+
+      '<div class="m-source reveal d5"><span class="lab">数据来源 · m</span>'+k.src+'</div>'+
+    '</div>';
+  container.appendChild(sec);
+  k.somEl=sec.querySelector(".m-som .val");
+  k.approxEl=sec.querySelector(".m-som .approx");
+  k.somLblEl=sec.querySelector(".m-som .lbl");
+  k.poolLblEl=sec.querySelector(".js-pool-lbl");
+  k.dealEl=sec.querySelector(".js-deal");
+  k.shareEl=sec.querySelector(".js-share");
+});
+
+/* ---------- NAV ---------- */
+var pages=["cover","total","assume"].concat(markets.map(function(k){return k.id;})).concat(["last","healthy"]);
+var navLabels={cover:"封面",total:"总 SOM",assume:"定价与组合"};
+markets.forEach(function(k,i){navLabels[k.id]=k.region+"·"+k.seg;});
+navLabels.last="为什么 1/8";
+navLabels.healthy="健康盈利线";
+var nav=document.getElementById("nav");
+pages.forEach(function(id){
+  var b=document.createElement("button");
+  b.setAttribute("data-target",id);
+  b.innerHTML='<span>'+navLabels[id]+'</span>';
+  b.addEventListener("click",function(){document.getElementById(id).scrollIntoView({behavior:"smooth"});});
+  nav.appendChild(b);
+});
+function setActive(id){
+  document.querySelectorAll(".nav button").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-target")===id);
+  });
+}
+
+/* ---------- COUNT-UP + REVEAL ---------- */
+function animateValue(el,end,dur,fmt){
+  var t0=null;
+  function step(ts){
+    if(!t0)t0=ts;
+    var p=Math.min((ts-t0)/dur,1);
+    var e=1-Math.pow(1-p,3);
+    el.textContent=fmt(end*e);
+    if(p<1) requestAnimationFrame(step); else el.textContent=fmt(end);
+  }
+  requestAnimationFrame(step);
+}
+/* ---------- REVEAL + COUNT-UP + NAV: rAF-driven (reliable in embedded preview) ---------- */
+/* Visibility is handled by CSS @keyframes fadeUp (plays on load, never black-screens).
+   This loop only triggers the number count-up and nav-active state, using
+   getBoundingClientRect which works regardless of how the preview container scrolls. */
+function tick(){
+  var viewH=window.innerHeight||document.documentElement.clientHeight;
+  document.querySelectorAll("[data-count]").forEach(function(ce){
+    if(ce.dataset.done) return;
+    var rect=ce.getBoundingClientRect();
+    if(rect.top<viewH*0.92){
+      ce.dataset.done="1";
+      var f=window[ce.dataset.fmt]||money;
+      animateValue(ce,parseFloat(ce.dataset.count),1400,f);
+    }
+  });
+  var cur=null;
+  pages.forEach(function(id){
+    var el=document.getElementById(id);
+    if(!el) return;
+    var r=el.getBoundingClientRect();
+    if(r.top<=viewH*0.5 && r.bottom>viewH*0.5) cur=id;
+  });
+  if(cur) setActive(cur);
+  requestAnimationFrame(tick);
+}
+tick();
+
+/* ---------- Q SLIDER (shared) ---------- */
+function recalcQ(q){
+  currentQ=q;
+  var TARGET=getTarget();
+  var som=TOTAL_POOL/q;
+  var cover=som/TARGET;
+  document.getElementById("totalSom").textContent=money(som);
+  document.getElementById("totalCover").textContent=cover.toFixed(2)+"×";
+  document.getElementById("totalShare").textContent="1/"+q+" · "+(100/q).toFixed(1)+"%";
+  document.getElementById("totalPool").textContent=millions(TOTAL_POOL);
+  document.getElementById("coverSom").textContent=millions(som);
+  document.getElementById("lastSom").textContent=millions(som);
+  document.getElementById("lastOut").textContent=millions(som);
+  document.getElementById("healthyTarget").textContent=millions(som/3);
+  document.getElementById("healthySom").textContent=millions(som);
+  document.getElementById("healthyFull").textContent=money(som/3);
+  document.getElementById("qTop").value=q; document.getElementById("qTopVal").textContent=q;
+  document.getElementById("qLast").value=q; document.getElementById("qLastVal").textContent=q;
+  /* ---------- per-market SOM now also tracks the slider ---------- */
+  markets.forEach(function(k){
+    var s=k.somPool/q;
+    if(k.somEl){ k.somEl.textContent=millions(s); k.somEl.dataset.count=s; }
+    if(k.approxEl) k.approxEl.textContent="≈ "+money(s)+" / 年";
+    if(k.somLblEl) k.somLblEl.textContent="本品牌 SOM（均分 1/"+q+"）";
+    if(k.poolLblEl) k.poolLblEl.textContent="可争夺总池("+q+"家)";
+  });
+  /* ---------- static '8家 / 1/8 / 覆盖倍数' prose now tracks q ---------- */
+  var setTxt=function(id,t){var e=document.getElementById(id); if(e) e.textContent=t;};
+  setTxt("covQ1",q); setTxt("covQ2",q); setTxt("tQb",q); setTxt("tQc",q);
+  setTxt("tq",q); setTxt("lQa",q); setTxt("lq",q); setTxt("hQa",q);
+  setTxt("sQa",q); setTxt("sq",q);
+  setTxt("lCover",(som/TARGET).toFixed(1));
+  setTxt("assumeSom", millions(som));
+  /* ---------- target-driven prose now tracks the editable target ---------- */
+  var tM=millions(TARGET);
+  setTxt("covTarget",tM); setTxt("tTarget",tM); setTxt("lTarget",tM); setTxt("hTarget",tM);
+  // segment bar
+  var bar=document.getElementById("segbar"); bar.innerHTML="";
+  for(var i=0;i<q;i++){
+    var s=document.createElement("i");
+    if(i===0)s.className="on";
+    bar.appendChild(s);
+  }
+}
+document.getElementById("qTop").addEventListener("input",function(){recalcQ(+this.value);});
+document.getElementById("qLast").addEventListener("input",function(){recalcQ(+this.value);});
+document.getElementById("targetInput").addEventListener("input",function(){recalcQ(+document.getElementById("qTop").value);});
+
+/* ---------- PRICING INPUTS (假设页，联动全局) ---------- */
+function clampNum(v,min,max,def){v=parseFloat(v); if(isNaN(v))return def; if(v<min)return min; if(v>max)return max; return v;}
+var priceFmt=function(v){return "$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});};
+function recalcPricing(){
+  C=clampNum(document.getElementById("cInput").value,1,20,4);
+  CP=clampNum(document.getElementById("cpInput").value,1,2000,199);
+  NP=clampNum(document.getElementById("npInput").value,1,5000,599);
+  computeMarkets();
+  markets.forEach(function(k){
+    if(k.dealEl){ k.dealEl.textContent=money(k.deal); k.dealEl.dataset.count=k.deal; }
+    if(k.shareEl){ k.shareEl.textContent=pct(k.somPool/TOTAL_POOL); k.shareEl.dataset.count=k.somPool/TOTAL_POOL; }
+  });
+  var d=document.getElementById("assumeDeal"); if(d) d.textContent=priceFmt(C*CP + 0.30*NP);
+  var setTxt=function(id,t){var x=document.getElementById(id); if(x) x.textContent=t;};
+  setTxt("tC","c="+C); setTxt("tCp","cp=$"+CP); setTxt("tNp","np=$"+NP);
+  recalcQ(currentQ);
+}
+document.getElementById("cInput").addEventListener("input",recalcPricing);
+document.getElementById("cpInput").addEventListener("input",recalcPricing);
+document.getElementById("npInput").addEventListener("input",recalcPricing);
+recalcPricing();
+</script>
+</body>
+</html>
